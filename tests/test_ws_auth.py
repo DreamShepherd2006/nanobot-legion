@@ -164,8 +164,9 @@ def test_get_agent_for_user_guard(monkeypatch):
     assert gk._get_agent_for_user("DreamShepherd2006") == "neo"
 
 
-def test_open_platform_wildcard_keeps_legacy(monkeypatch):
+def test_wildcard_whitelist_grants_nothing(monkeypatch):
+    """No open-platform escape hatch: whitelist == ["*"] gives nobody access."""
     _patch_cfg(monkeypatch, whitelist=("*",))
     gk = _FakeGK()
-    assert gk._get_agent_for_user("anyone") == "neo"
+    assert gk._get_agent_for_user("anyone") == ""
     assert gk._get_agent_for_user("Guest") == ""
