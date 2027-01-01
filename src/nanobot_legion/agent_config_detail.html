@@ -27,7 +27,8 @@
 <select id="provider">{provider_options}</select>
 
 <label>API Key</label>
-<input type="password" id="api_key" value="{api_key_escaped}" placeholder="sk-...">
+<input type="password" id="api_key" value="" placeholder="{api_key_placeholder}" autocomplete="new-password">
+<small style="color:#999">出于安全考虑不回显已保存的 Key；留空保存 = 保持不变</small>
 
 <div class="row">
   <div><label>模型</label><input type="text" id="model" value="{model_escaped}" placeholder="模型标识"></div>
@@ -42,7 +43,6 @@
 
 <script>
 var _presets = {presets_js_data};
-var _curApiKey = {api_key_json};
 
 // Fill model on provider change
 (function() {
@@ -50,11 +50,9 @@ var _curApiKey = {api_key_json};
   var modelInp = document.getElementById('model');
   function updateModel() {
     var p = sel.value;
-    var pk = document.getElementById('api_key');
     if (p && _presets[p] && _presets[p].models.length > 0) {
       modelInp.value = _presets[p].models[0];
     }
-    // Keep current key unless provider changed from original
   }
   sel.addEventListener('change', updateModel);
   // On first load, ensure model matches provider
@@ -70,7 +68,6 @@ async function saveConfig(name) {
   var api_key = document.getElementById('api_key').value;
   var model = document.getElementById('model').value;
   if (!provider) { result.innerHTML = '<div style="color:#c62828;margin-top:12px">❌ 请选择服务商</div>'; return; }
-  if (!api_key) { result.innerHTML = '<div style="color:#c62828;margin-top:12px">❌ 请输入 API Key</div>'; return; }
   try {
     var resp = await fetch('/config/agents/' + name + '/save', {
       method: 'POST',

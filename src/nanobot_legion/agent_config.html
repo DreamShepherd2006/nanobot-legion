@@ -116,9 +116,8 @@
 var elProvider = document.getElementById('provider');
 var elModel = document.getElementById('model');
 
-// -- pre-fill from Commander config --
+// -- pre-fill from Commander config（不含 API Key：Key 永不回显到页面源码）--
 var __neo_provider = '{neo_provider_id}';
-var __neo_api_key = '{neo_api_key}';
 
 // Populate model options when provider changes
 elProvider.addEventListener('change', function() {
@@ -132,12 +131,11 @@ elProvider.addEventListener('change', function() {
   }
   elModel.innerHTML = opts.join('');
 
-  // Pre-fill api_key if same as neo's provider
+  // API Key 不回显：同服务商时留空即继承 Commander 的 key
   var ak = document.getElementById('api_key');
-  if (this.value === __neo_provider && !ak.value) {
-    ak.value = __neo_api_key;
-    ak.placeholder = '(继承 Commander 的 API Key)';
-  } else if (this.value && this.value !== __neo_provider) {
+  if (this.value === __neo_provider) {
+    ak.placeholder = '（留空则继承 Commander 的 API Key）';
+  } else if (this.value) {
     ak.placeholder = '为此 agent 单独设置 API Key';
   }
 });
