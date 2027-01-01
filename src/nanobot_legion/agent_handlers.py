@@ -64,7 +64,7 @@ async def agent_page(request: Request):
 
     squad_cfg = load_config()
     neo_cfg = _get_neo_config(squad_cfg)
-    neo_provider_id, neo_api_key, _ = _get_neo_provider_info(neo_cfg)
+    neo_provider_id, _, _ = _get_neo_provider_info(neo_cfg)
 
     running = _detect_running_agents(squad_cfg)
     archived = _find_archived_agents(squad_cfg)
@@ -78,8 +78,7 @@ async def agent_page(request: Request):
             .replace("{archived_table}", archived_table)
             .replace("{provider_options}", provider_opts)
             .replace("{provider_presets_js}", presets_js)
-            .replace("{neo_provider_id}", _escape_js(neo_provider_id))
-            .replace("{neo_api_key}", _escape_js(neo_api_key)))
+            .replace("{neo_provider_id}", _escape_js(neo_provider_id)))
     return HTMLResponse(html)
 
 
@@ -149,18 +148,20 @@ async def agent_detail(request: Request):
 
     is_cmd = peers.get(name, {}).get("id") == "squad:commander"
 
+    # 安全：API Key 永不回显到页面源码 —— 只给一个掩码提示占位符
+    api_key_placeholder = "已配置（留空 = 保持不变）" if cur_api_key else "尚未配置，请填写"
+
     detail_html = _load_template("agent_config_detail.html")
     detail_html = (detail_html
                    .replace("{agent_name}", _escape_html(name))
                    .replace("{agent_role}", "Commander" if is_cmd else "Worker")
                    .replace("{provider_options}", provider_options_html)
-                   .replace("{api_key_escaped}", _escape_html(cur_api_key))
+                   .replace("{api_key_placeholder}", api_key_placeholder)
                    .replace("{model_escaped}", _escape_html(cur_model))
                    .replace("{gw_port}", str(gw))
                    .replace("{ws_port}", str(ws_port))
                    .replace("{name_js_escaped}", _escape_js(name))
-                   .replace("{presets_js_data}", presets_js)
-                   .replace("{api_key_json}", json.dumps(cur_api_key)))
+                   .replace("{presets_js_data}", presets_js))
     return HTMLResponse(detail_html)
 
 
@@ -190,8 +191,8 @@ async def save_agent_detail(request: Request):
 
     if not provider:
         return JSONResponse({"ok": False, "error": "缺少 provider"}, status_code=400)
-    if not api_key:
-        return JSONResponse({"ok": False, "error": "缺少 api_key"}, status_code=400)
+    # 安全：页面不回显已存 API Key —— api_key 留空 = 保持现有 key 不变；
+    # 仅在「该服务商本来就已配置 key」时允许留空，否则 fail-closed 报错。
 
     squad_cfg = load_config()
     data_root = squad_cfg.get("data_root", "/data")
@@ -212,13 +213,20 @@ async def save_agent_detail(request: Request):
     agents["defaults"]["provider"] = provider
     agents["defaults"]["model"] = model or provider
 
-    # Update provider api_key
+    # Update provider api_key（留空 = 保留现有 key，不覆盖）
     providers = cfg.setdefault("providers", {})
-    providers.setdefault(provider, {})
-    if isinstance(providers[provider], dict):
-        providers[provider]["api_key"] = api_key
-    else:
-        providers[provider] = {"api_key": api_key}
+    existing_p = providers.get(provider)
+    existing_key = existing_p.get("api_key", "") if isinstance(existing_p, dict) else ""
+    if not api_key and not existing_key:
+        return JSONResponse(
+            {"ok": False, "error": f"服务商 '{provider}' 尚未配置 API Key，请填写"},
+            status_code=400,
+        )
+    if api_key:
+        if isinstance(existing_p, dict):
+            existing_p["api_key"] = api_key
+        else:
+            providers[provider] = {"api_key": api_key}
 
     # Write back
     try:
