@@ -43,7 +43,7 @@ import websockets
 # IMPORTANT: squad_config_loader must be imported BEFORE platforms!
 # It injects DEPLOY_PLATFORM into os.environ at module level, which
 # platforms.__init__._detect() reads in its matches() step 0.
-from .squad_config_loader import get_relay_timeout, get_relay_token, get_resurrection_whitelist, load_config  # noqa: E402
+from .squad_config_loader import get_commander_whitelist, get_relay_timeout, get_relay_token, get_resurrection_whitelist, get_user_agent_map, load_config  # noqa: E402
 from cloud_agent_gateway.platforms import platform  # noqa: E402
 from .gatekeeper_monitor import legion_monitor_loop  # noqa: E402
 from .gatekeeper_binding_chat import ensure_pinned_binding_chat  # noqa: E402
@@ -241,7 +241,26 @@ class Gatekeeper:
     # ═══════════════════════════════════════════════════════════
 
     def _get_agent_for_user(self, username: str) -> str:
-        """Return agent name for a user → delegated to platform module."""
+        """Return agent name for a user → delegated to platform module.
+
+        Defence in depth: refuse anyone who is neither in the commander
+        whitelist nor in user_agent_map — even if the platform module falls
+        back to the webui agent for unknown users (CAG <= 0.1.5 did).
+        Open platforms (whitelist == ["*"], e.g. hf-direct local dev) keep
+        the legacy behaviour.
+        """
+        if not username or username.strip().lower() in ("", "unknown", "guest"):
+            return ""
+        try:
+            whitelist = [str(w) for w in (get_commander_whitelist() or [])]
+            user_map = get_user_agent_map() or {}
+        except Exception:
+            whitelist, user_map = [], {}
+        if "*" in whitelist:
+            return self._platform.get_agent_for_user(username)
+        allowed = {w.lower() for w in whitelist} | {str(k).lower() for k in user_map}
+        if username.lower() not in allowed:
+            return ""
         return self._platform.get_agent_for_user(username)
 
     def _resolve_user_context(self, request: Request) -> tuple[str, str, int | None]:

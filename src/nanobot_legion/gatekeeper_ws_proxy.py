@@ -27,12 +27,22 @@ async def handle_ws_proxy(path: str, client_ws: WebSocket) -> None:
     """
     gk = client_ws.app.state.gatekeeper
 
+    # ── Authenticate BEFORE accepting the handshake ──
+    # 未登录 / 未授权用户不得建立 WS：旧实现先 accept() 再判定，Guest 能连上并
+    # 拿到 roster / legion_status / tasks 后才被 4001 踢掉（且 CAG <= 0.1.5 的
+    # get_agent_for_user 对未知用户 fallback 到 webui_agent → 直接路由到 neo）。
+    session_user = client_ws.scope.get("session", {}).get("user")
+    real_name = (gk._platform.extract_username(session_user)
+                 if isinstance(session_user, dict) else "")
+    primary_agent = gk._get_agent_for_user(real_name) if real_name else ""
+    if not primary_agent:
+        gk._log(f"🚫 WS 拒绝: {real_name or 'Guest'} (未登录/未授权)")
+        await client_ws.close(code=4001, reason="unauthorized")
+        return
+
     await client_ws.accept()
 
     # ── Session & identity ──
-    session_user = client_ws.scope.get("session", {}).get("user")
-    real_name = (gk._platform.extract_username(session_user)
-                 if isinstance(session_user, dict) else "Guest")
     is_commander = gk._platform.is_commander(session_user)
     uname = real_name if is_commander else f"{real_name}_Observer"
 
@@ -57,12 +67,7 @@ async def handle_ws_proxy(path: str, client_ws: WebSocket) -> None:
             "tasks": gk.latest_tasks,
         }))
 
-    # ── Determine primary agent ──
-    primary_agent = gk._get_agent_for_user(real_name)
-    if not primary_agent:
-        gk._log(f"🚫 WS 拒绝: {real_name} (未授权)")
-        await client_ws.close(code=4001, reason="unauthorized")
-        return
+    # ── Primary agent (authorised above, before accept) ──
     primary_info = gk.squad_roster.get(
         primary_agent,
         gk.squad_roster.get(gk.webui_agent, {}))
