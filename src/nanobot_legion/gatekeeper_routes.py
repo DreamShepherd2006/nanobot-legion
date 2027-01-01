@@ -91,7 +91,7 @@ def create_app() -> FastAPI:
             if not _user:
                 return RedirectResponse("/")
             _username = gk._platform.extract_username(_user)
-            if not gk._platform.is_commander(_user) and not gk._platform.get_agent_for_user(_username):
+            if not gk._platform.is_commander(_user) and not gk._get_agent_for_user(_username):
                 return HTMLResponse(_DENIED_MSG, status_code=403)
             return HTMLResponse(_html)
 
@@ -100,9 +100,9 @@ def create_app() -> FastAPI:
             if not _user:
                 return JSONResponse({"ok": False, "error": "请先登录"}, status_code=401)
             _username = gk._platform.extract_username(_user)
-            if not gk._platform.is_commander(_user) and not gk._platform.get_agent_for_user(_username):
+            if not gk._platform.is_commander(_user) and not gk._get_agent_for_user(_username):
                 return JSONResponse({"ok": False, "error": "仅 Commander 或已映射用户可绑定"}, status_code=403)
-            _agent = gk._platform.get_agent_for_user(_username)
+            _agent = gk._get_agent_for_user(_username)
             if not _agent:
                 return JSONResponse(
                     {"ok": False, "error": f"用户 {_username} 没有关联的 agent"},
@@ -179,9 +179,9 @@ def create_app() -> FastAPI:
                 if not _user:
                     return JSONResponse({"error": "请先登录"}, status_code=401)
                 _username = gk._platform.extract_username(_user)
-                if not gk._platform.is_commander(_user) and not gk._platform.get_agent_for_user(_username):
+                if not gk._platform.is_commander(_user) and not gk._get_agent_for_user(_username):
                     return JSONResponse({"error": "仅 Commander 或已映射用户可操作"}, status_code=403)
-                _agent = gk._platform.get_agent_for_user(_username) or "default"
+                _agent = gk._get_agent_for_user(_username) or "default"
                 request.state.bound_agent = _agent
                 result = await _handler(request)
                 # Extract binding status from handler return.
