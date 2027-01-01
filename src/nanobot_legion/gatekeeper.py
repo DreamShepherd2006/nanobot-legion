@@ -246,8 +246,10 @@ class Gatekeeper:
         Defence in depth: refuse anyone who is neither in the commander
         whitelist nor in user_agent_map — even if the platform module falls
         back to the webui agent for unknown users (CAG <= 0.1.5 did).
-        Open platforms (whitelist == ["*"], e.g. hf-direct local dev) keep
-        the legacy behaviour.
+
+        No open-platform escape hatch: the hf-direct platform (which served
+        whitelist == ["*"] local dev) has been removed, so a wildcard
+        whitelist grants nothing — fail-closed like any other non-member.
         """
         if not username or username.strip().lower() in ("", "unknown", "guest"):
             return ""
@@ -256,8 +258,6 @@ class Gatekeeper:
             user_map = get_user_agent_map() or {}
         except Exception:
             whitelist, user_map = [], {}
-        if "*" in whitelist:
-            return self._platform.get_agent_for_user(username)
         allowed = {w.lower() for w in whitelist} | {str(k).lower() for k in user_map}
         if username.lower() not in allowed:
             return ""
