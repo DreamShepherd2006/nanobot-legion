@@ -31,18 +31,18 @@ RUN pip install --break-system-packages \
 
 # ── 3. CAG + 通道热重载补丁 ───────────────────────────────────────
 RUN pip install --break-system-packages \
-        git+https://github.com/DreamShepherd2006/cloud-agent-gateway.git@v0.2.0 && \
+        git+https://github.com/DreamShepherd2006/cloud-agent-gateway.git@8ed4cbf && \
     python3 -m cloud_agent_gateway.deploy.cloud.patch_qq_reload && \
     python3 -m cloud_agent_gateway.deploy.cloud.patch_feishu_reload && \
     python3 -m cloud_agent_gateway.deploy.cloud.patch_dingtalk_reload && \
     python3 -m cloud_agent_gateway.deploy.cloud.patch_weixin_reload && \
-    echo "✅ CAG v0.2.0 + channel patches"
+    echo "✅ CAG @8ed4cbf (PR #50-54 鉴权加固) + channel patches"
 
 # ── 4. nanobot-legion：内核补丁 + webui 源码 + 部署资产 ─────────────
-RUN echo "[bust=3]" && pip install --break-system-packages \
-        git+https://github.com/DreamShepherd2006/nanobot-legion.git@46d25ce7 && \
+RUN echo "[bust=5]" && pip install --break-system-packages \
+        git+https://github.com/DreamShepherd2006/nanobot-legion.git@e80f378e && \
     python3 -m nanobot_legion.install && \
-    echo "✅ nanobot-legion @0b687794 (v0.2.1)"
+    echo "✅ nanobot-legion @e80f378e (PR #70-73 鉴权加固)"
 
 # ── 4b. 构建 Legion webui（源码编译）───────────────────────────────
 RUN cd /app/legion_webui_src && \
